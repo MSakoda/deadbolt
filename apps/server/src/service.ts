@@ -7,6 +7,7 @@ import {
   legalActions,
   RULES_VERSION,
   summarizeGame,
+  summaryInput,
   type Action,
   type GameSummary,
   type GameEvent,
@@ -15,6 +16,7 @@ import {
 import { renderEmail, type EmailContent } from './email';
 import type { Mailer } from './mail';
 import type { Store } from './store';
+import { SummaryClient } from './summaryClient';
 import {
   HttpError,
   type ChatMessage,
@@ -49,6 +51,8 @@ export interface Deps {
   adminEmails?: string[];
   /** Most emails sent per day (UTC). Protects the sending account from floods. */
   dailyMailCap?: number;
+  /** Where end-of-game summaries come from; TypeScript only unless set. */
+  summaries?: SummaryClient;
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -102,8 +106,10 @@ export class Service {
   readonly now: () => number;
   private admins: Set<string>;
   private mailCap: number;
+  private summaries: SummaryClient;
 
   constructor(d: Deps) {
+    this.summaries = d.summaries ?? new SummaryClient({ mode: 'off' });
     this.admins = new Set((d.adminEmails ?? []).map(normEmail).filter(Boolean));
     this.mailCap = d.dailyMailCap ?? 200;
     this.store = d.store;
@@ -437,6 +443,14 @@ export class Service {
       g.replayToken ??= randomBytes(16).toString('base64url');
       g.activeOwner = null;
       g.activeSince = null;
+      if (!g.summary) {
+        // Worked out once, here, and saved: game views and the email read the saved copy.
+        const events = (await this.log(g.id)).flatMap((e) => e.events);
+        const r = await this.summaries.summarize(summaryInput(st, events), g.id);
+        g.summary = r.summary;
+        g.summarySource = r.source;
+        if (r.check) g.summaryCheck = r.check;
+      }
       const notify = !g.endMailed;
       g.endMailed = true;
       await this.saveGame(g);
@@ -455,9 +469,10 @@ export class Service {
     await this.saveGame(g);
   }
 
-  /** Totals for a finished game, read from the full log; null while it is still running. */
+  /** Totals for a finished game; null while it is still running. Games that ended before summaries were saved are worked out again in TypeScript. */
   private async summaryFor(g: Game): Promise<GameSummary | null> {
     if (!g.state || g.state.status === 'active') return null;
+    if (g.summary) return g.summary;
     const events = (await this.log(g.id)).flatMap((e) => e.events);
     return summarizeGame(g.state, events);
   }

@@ -5,6 +5,7 @@ import { ConsoleMailer, GmailMailer, ResendMailer, type Mailer } from './mail';
 import { PgStore } from './pgstore';
 import { Service } from './service';
 import { MemoryStore, type Store } from './store';
+import { SummaryClient, summaryConfigFromEnv } from './summaryClient';
 
 // Local development keeps secrets in the repo-root .env (git-ignored); hosting sets real env vars.
 try { process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url))); } catch { /* no .env */ }
@@ -32,11 +33,17 @@ console.log(mailer instanceof GmailMailer ? `mail: Gmail (${gmail.GMAIL_USER})` 
 const adminEmails = (process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim()).filter(Boolean);
 console.log(adminEmails.length ? `access: owners and approved hosts only (${adminEmails.length} owner${adminEmails.length === 1 ? '' : 's'})` : 'access: OPEN to anyone (set ADMIN_EMAILS to restrict who can host and sign in)');
 
+// End-of-game summaries: SUMMARY_MODE off (default, TypeScript only), shadow (also ask the Java service and log differences)
+// or java (Java answers, TypeScript if it fails). shadow and java need SUMMARY_URL and SUMMARY_SECRET; a bad setup stops startup here.
+const summaryConfig = summaryConfigFromEnv(process.env);
+console.log(summaryConfig.mode === 'off' ? 'summaries: TypeScript' : `summaries: ${summaryConfig.mode} mode, Java at ${summaryConfig.url}`);
+
 const service = new Service({
   store,
   mailer,
   baseUrl,
   adminEmails,
+  summaries: new SummaryClient(summaryConfig),
   dailyMailCap: process.env.MAIL_DAILY_CAP ? Number(process.env.MAIL_DAILY_CAP) : undefined,
 });
 // Production: serve the built web app from this same server (npm run build first).

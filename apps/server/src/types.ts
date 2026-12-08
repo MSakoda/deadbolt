@@ -1,4 +1,5 @@
-import type { GameEvent, GameState } from '@deadbolt/engine';
+import type { GameEvent, GameState, GameSummary } from '@deadbolt/engine';
+import type { ShadowCheck, SummarySource } from './summaryClient';
 
 export interface User {
   id: string;
@@ -55,6 +56,12 @@ export interface Game {
   replayToken?: string;
   /** The game-over email has been sent (or skipped for a solo game), so it never goes out twice. */
   endMailed?: boolean;
+  /** End-of-game totals, saved once when the game finishes. */
+  summary?: GameSummary;
+  /** Which code produced `summary` (see SUMMARY_MODE). */
+  summarySource?: SummarySource;
+  /** Shadow mode: whether the Java service agreed with TypeScript. */
+  summaryCheck?: ShadowCheck;
 }
 
 export interface LogEntry {
