@@ -1,0 +1,80 @@
+{
+  "name": "empty-log",
+  "requirement": "With no events, every count is zero and each survivor still appears with level, xp and alive copied from the input.",
+  "input": {
+    "status": "active",
+    "round": 1,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 2,
+        "xp": 20,
+        "alive": true
+      },
+      {
+        "id": "s2",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": false
+      }
+    ],
+    "events": []
+  },
+  "expected": {
+    "outcome": "active",
+    "rounds": 1,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 2,
+        "xp": 20,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      },
+      {
+        "id": "s2",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": false,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      }
+    ],
+    "kills": {
+      "shambler": 0,
+      "sprinter": 0,
+      "brute": 0,
+      "mutant": 0
+    },
+    "killTotal": 0,
+    "survivorsLost": 1,
+    "doorsOpened": 0
+  }
+}

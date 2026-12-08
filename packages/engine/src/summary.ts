@@ -3,6 +3,11 @@ import type { GameEvent, GameState, ObjectiveKind, SurvivorId, ZombieType } from
 const ZOMBIE_TYPES: ZombieType[] = ['shambler', 'sprinter', 'brute', 'mutant'];
 const emptyKills = (): Record<ZombieType, number> => ({ shambler: 0, sprinter: 0, brute: 0, mutant: 0 });
 
+/** Largest wound count one heal can credit; keeps totals far from overflowing in the Java service. */
+export const MAX_HEAL = 100;
+/** Wounds credited for one heal: a whole number from 1 to MAX_HEAL, anything else counts as 1. */
+const healAmount = (w: unknown): number => (Number.isInteger(w) && (w as number) >= 1 && (w as number) <= MAX_HEAL ? (w as number) : 1);
+
 export interface SurvivorSummary {
   id: SurvivorId;
   charId: string;
@@ -17,8 +22,8 @@ export interface SurvivorSummary {
   /** Wounds this survivor healed on others as the medic. */
   healed: number;
   doorsOpened: number;
-  /** Objectives this survivor picked up, in order. */
-  objectives: ObjectiveKind[];
+  /** Objectives this survivor picked up, in order (null when an event had no kind). */
+  objectives: (ObjectiveKind | null)[];
 }
 
 export interface GameSummary {
@@ -33,15 +38,46 @@ export interface GameSummary {
 }
 
 /**
+ * Everything a summary needs, and nothing more: the slice of the final state plus the event log.
+ * This is also the body the server sends to the Java summary service, and the `input` of every
+ * file in fixtures/summary/.
+ */
+export interface SummaryInput {
+  status: GameState['status'];
+  round: number;
+  /** In turn order. */
+  survivors: { id: SurvivorId; charId: string; owner: string; level: number; xp: number; alive: boolean }[];
+  events: GameEvent[];
+}
+
+/** Cuts a game down to the summary input. */
+export function summaryInput(state: GameState, events: GameEvent[]): SummaryInput {
+  return {
+    status: state.status,
+    round: state.round,
+    survivors: state.turnOrder.map((id) => {
+      const sv = state.survivors[id]!;
+      return { id, charId: sv.charId, owner: sv.owner, level: sv.level, xp: sv.xp, alive: sv.alive };
+    }),
+    events,
+  };
+}
+
+/**
  * Totals for a game, read from its final state and the events of every step. Pure: the same inputs
  * always give the same summary, so hot-seat, the server and emails can all use it.
  */
 export function summarizeGame(state: GameState, events: GameEvent[]): GameSummary {
+  return summarize(summaryInput(state, events));
+}
+
+/** The summary itself. The Java service must give exactly this for the same input. */
+export function summarize(input: SummaryInput): GameSummary {
+  const { events } = input;
   const by = new Map<SurvivorId, SurvivorSummary>();
-  for (const id of state.turnOrder) {
-    const sv = state.survivors[id]!;
-    by.set(id, {
-      id, charId: sv.charId, owner: sv.owner, level: sv.level, xp: sv.xp, alive: sv.alive,
+  for (const sv of input.survivors) {
+    by.set(sv.id, {
+      id: sv.id, charId: sv.charId, owner: sv.owner, level: sv.level, xp: sv.xp, alive: sv.alive,
       kills: emptyKills(), killTotal: 0, wounds: 0, healed: 0, doorsOpened: 0, objectives: [],
     });
   }
@@ -62,15 +98,20 @@ export function summarizeGame(state: GameState, events: GameEvent[]): GameSummar
         break;
       }
       case 'wounded': { const s = who('survivor'); if (s) s.wounds += 1; break; }
-      case 'healed': { const s = who('medic'); if (s) s.healed += Number(e['wounds']) || 1; break; }
+      case 'healed': { const s = who('medic'); if (s) s.healed += healAmount(e['wounds']); break; }
       case 'door_opened': { const s = who('survivor'); if (s) s.doorsOpened += 1; doorsOpened += 1; break; }
-      case 'objective_taken': { const s = who('survivor'); if (s) s.objectives.push(e['kind'] as ObjectiveKind); break; }
+      case 'objective_taken': {
+        const s = who('survivor');
+        const kind = e['kind'];
+        if (s) s.objectives.push(typeof kind === 'string' ? (kind as ObjectiveKind) : null);
+        break;
+      }
     }
   }
   const list = [...by.values()];
   return {
-    outcome: state.status,
-    rounds: state.round,
+    outcome: input.status,
+    rounds: input.round,
     survivors: list,
     kills,
     killTotal: ZOMBIE_TYPES.reduce((n, t) => n + kills[t], 0),

@@ -1,0 +1,87 @@
+{
+  "name": "events-for-unknown-survivors",
+  "requirement": "Wounds, heals and objectives for a survivor not in the list are dropped, but a door they open still counts for the team.",
+  "input": {
+    "status": "active",
+    "round": 2,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      }
+    ],
+    "events": [
+      {"type":"wounded","survivor":"ghost","wounds":1},
+      {"type":"wounded"},
+      {"type":"healed","medic":"ghost","wounds":1},
+      {"type":"objective_taken","survivor":"ghost","kind":"keys"},
+      {"type":"door_opened","survivor":"ghost"},
+      {"type":"door_opened"}
+    ]
+  },
+  "expected": {
+    "outcome": "active",
+    "rounds": 2,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      }
+    ],
+    "kills": {
+      "shambler": 0,
+      "sprinter": 0,
+      "brute": 0,
+      "mutant": 0
+    },
+    "killTotal": 0,
+    "survivorsLost": 0,
+    "doorsOpened": 2
+  }
+}

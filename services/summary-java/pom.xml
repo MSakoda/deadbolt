@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven's project file: the Java counterpart of package.json.
+  It names the project, picks the Java version, lists dependencies and configures the build.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Inherit Spring Boot's defaults: tested dependency versions and plugin settings. -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.0</version>
+    <relativePath/>
+  </parent>
+
+  <!-- groupId + artifactId + version name this project, like "name" and "version" in package.json. -->
+  <groupId>dev.deadbolt</groupId>
+  <artifactId>summary</artifactId>
+  <version>0.1.0</version>
+  <name>deadbolt-summary</name>
+  <description>End-of-game summary service for Deadbolt</description>
+
+  <properties>
+    <java.version>21</java.version>
+  </properties>
+
+  <dependencies>
+    <!-- HTTP server (embedded Tomcat), controllers and JSON (Jackson). Like fastify itself. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+
+    <!-- Bean Validation (Hibernate Validator): @NotNull, @Size and friends on request records. Like a zod schema. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- Test only (like devDependencies): JUnit 5, AssertJ and MockMvc for calling controllers without a real server. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Adds `spring-boot:run` and packages a single runnable jar. -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+
+      <!--
+        PIT mutation testing. Not part of `mvnw test`; run it on demand:
+          mvnw test-compile org.pitest:pitest-maven:mutationCoverage
+        It makes many small changes ("mutants") to the summary logic and reruns the tests against each one.
+        A mutant the tests catch is "killed"; one they miss "survives" and points at a gap. Report: target/pit-reports/index.html
+      -->
+      <plugin>
+        <groupId>org.pitest</groupId>
+        <artifactId>pitest-maven</artifactId>
+        <version>1.30.2</version>
+        <dependencies>
+          <!-- Lets PIT run JUnit 5 tests. -->
+          <dependency>
+            <groupId>org.pitest</groupId>
+            <artifactId>pitest-junit5-plugin</artifactId>
+            <version>1.2.3</version>
+          </dependency>
+        </dependencies>
+        <configuration>
+          <!-- Only the pure logic; the web layer is covered by its own tests. -->
+          <targetClasses>
+            <param>dev.deadbolt.summary.core.*</param>
+          </targetClasses>
+          <targetTests>
+            <param>dev.deadbolt.summary.core.*</param>
+          </targetTests>
+          <mutators>
+            <mutator>STRONGER</mutator>
+          </mutators>
+          <outputFormats>
+            <format>HTML</format>
+            <format>CSV</format>
+          </outputFormats>
+          <timestampedReports>false</timestampedReports>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

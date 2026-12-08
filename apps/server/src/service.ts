@@ -474,7 +474,8 @@ export class Service {
     const first = (id: string) => (CHARACTERS.find((c) => c.id === id)?.name ?? id).split(' ')[0];
     const items = sum.survivors.map((v) => {
       const bits = [`level ${v.level}`, `${v.killTotal} zombie${v.killTotal === 1 ? '' : 's'} killed`];
-      if (v.objectives.length) bits.push(`took ${v.objectives.join(', ')}`);
+      const took = v.objectives.filter((k) => k !== null);
+      if (took.length) bits.push(`took ${took.join(', ')}`);
       if (!v.alive) bits.push('fell');
       return `${first(v.charId)} (${users.get(v.owner)?.name ?? 'player'}): ${bits.join(', ')}`;
     });

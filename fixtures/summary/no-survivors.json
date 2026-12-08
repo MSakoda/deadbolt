@@ -1,0 +1,27 @@
+{
+  "name": "no-survivors",
+  "requirement": "With no survivors listed, team kills and doors are still counted.",
+  "input": {
+    "status": "lost",
+    "round": 3,
+    "survivors": [],
+    "events": [
+      {"type":"zombie_killed","id":"z","zombieType":"shambler","zone":"shop","by":"s1","how":"melee","xp":1},
+      {"type":"door_opened","survivor":"s1"}
+    ]
+  },
+  "expected": {
+    "outcome": "lost",
+    "rounds": 3,
+    "survivors": [],
+    "kills": {
+      "shambler": 1,
+      "sprinter": 0,
+      "brute": 0,
+      "mutant": 0
+    },
+    "killTotal": 1,
+    "survivorsLost": 0,
+    "doorsOpened": 1
+  }
+}

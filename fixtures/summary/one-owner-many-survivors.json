@@ -1,0 +1,113 @@
+{
+  "name": "one-owner-many-survivors",
+  "requirement": "Survivors are kept apart even when one player owns them all, and appear in input order.",
+  "input": {
+    "status": "won",
+    "round": 12,
+    "survivors": [
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      },
+      {
+        "id": "s3",
+        "charId": "lena",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      },
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      }
+    ],
+    "events": [
+      {"type":"zombie_killed","id":"z","zombieType":"shambler","zone":"shop","by":"s1","how":"melee","xp":1},
+      {"type":"zombie_killed","id":"z","zombieType":"brute","zone":"shop","by":"s2","how":"melee","xp":1},
+      {"type":"zombie_killed","id":"z","zombieType":"brute","zone":"shop","by":"s2","how":"melee","xp":1},
+      {"type":"zombie_killed","id":"z","zombieType":"sprinter","zone":"shop","by":"s3","how":"melee","xp":1},
+      {"type":"door_opened","survivor":"s2"}
+    ]
+  },
+  "expected": {
+    "outcome": "won",
+    "rounds": 12,
+    "survivors": [
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 2,
+          "mutant": 0
+        },
+        "killTotal": 2,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 1,
+        "objectives": []
+      },
+      {
+        "id": "s3",
+        "charId": "lena",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 1,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 1,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      },
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 1,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 1,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      }
+    ],
+    "kills": {
+      "shambler": 1,
+      "sprinter": 1,
+      "brute": 2,
+      "mutant": 0
+    },
+    "killTotal": 4,
+    "survivorsLost": 0,
+    "doorsOpened": 1
+  }
+}

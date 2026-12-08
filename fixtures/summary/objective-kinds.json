@@ -1,0 +1,97 @@
+{
+  "name": "objective-kinds",
+  "requirement": "Objectives are listed per survivor in the order taken; a text kind is copied as given, anything else becomes null.",
+  "input": {
+    "status": "won",
+    "round": 9,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      }
+    ],
+    "events": [
+      {"type":"objective_taken","survivor":"s1","kind":"keys"},
+      {"type":"objective_taken","survivor":"s1","kind":"fuel"},
+      {"type":"objective_taken","survivor":"s1","kind":"supplies"},
+      {"type":"objective_taken","survivor":"s2","kind":"gold"},
+      {"type":"objective_taken","survivor":"s2"},
+      {"type":"objective_taken","survivor":"s2","kind":5},
+      {"type":"objective_taken","survivor":"s2","kind":{"name":"keys"}}
+    ]
+  },
+  "expected": {
+    "outcome": "won",
+    "rounds": 9,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": [
+          "keys",
+          "fuel",
+          "supplies"
+        ]
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": [
+          "gold",
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "kills": {
+      "shambler": 0,
+      "sprinter": 0,
+      "brute": 0,
+      "mutant": 0
+    },
+    "killTotal": 0,
+    "survivorsLost": 0,
+    "doorsOpened": 0
+  }
+}

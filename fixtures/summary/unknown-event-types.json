@@ -1,0 +1,85 @@
+{
+  "name": "unknown-event-types",
+  "requirement": "Events the summary does not know about change nothing.",
+  "input": {
+    "status": "active",
+    "round": 2,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      }
+    ],
+    "events": [
+      {"type":"attack","survivor":"s1"},
+      {"type":"teleported","survivor":"s1"},
+      {"type":""},
+      {"type":"ZOMBIE_KILLED","zombieType":"shambler","by":"s1"}
+    ]
+  },
+  "expected": {
+    "outcome": "active",
+    "rounds": 2,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      }
+    ],
+    "kills": {
+      "shambler": 0,
+      "sprinter": 0,
+      "brute": 0,
+      "mutant": 0
+    },
+    "killTotal": 0,
+    "survivorsLost": 0,
+    "doorsOpened": 0
+  }
+}

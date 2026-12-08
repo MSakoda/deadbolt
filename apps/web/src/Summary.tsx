@@ -60,7 +60,7 @@ export function SummaryModal({ summary, names, onClose, onReplay, onExit, exitLa
                 </div>
                 {s.objectives.length > 0 && (
                   <div className="sum-objs">
-                    {s.objectives.map((k, i) => <span key={i} className="sum-obj"><img src={boardUrl(k)} alt="" width="18" height="18" />{OBJECTIVE_NAME[k]}</span>)}
+                    {s.objectives.map((k, i) => k && <span key={i} className="sum-obj"><img src={boardUrl(k)} alt="" width="18" height="18" />{OBJECTIVE_NAME[k]}</span>)}
                   </div>
                 )}
               </div>

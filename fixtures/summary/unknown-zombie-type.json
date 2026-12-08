@@ -1,0 +1,86 @@
+{
+  "name": "unknown-zombie-type",
+  "requirement": "A kill of an unknown or missing zombie type is ignored completely, team total included.",
+  "input": {
+    "status": "active",
+    "round": 2,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      }
+    ],
+    "events": [
+      {"type":"zombie_killed","id":"z","zombieType":"ghoul","zone":"shop","by":"s1","how":"melee","xp":1},
+      {"type":"zombie_killed","id":"z","zone":"shop","by":"s1","how":"melee","xp":1},
+      {"type":"zombie_killed","id":"z","zombieType":3,"zone":"shop","by":"s1","how":"melee","xp":1},
+      {"type":"zombie_killed","id":"z","zombieType":"Shambler","zone":"shop","by":"s1","how":"melee","xp":1},
+      {"type":"zombie_killed","id":"z","zombieType":"shambler","zone":"shop","by":"s1","how":"melee","xp":1}
+    ]
+  },
+  "expected": {
+    "outcome": "active",
+    "rounds": 2,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 1,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 1,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      }
+    ],
+    "kills": {
+      "shambler": 1,
+      "sprinter": 0,
+      "brute": 0,
+      "mutant": 0
+    },
+    "killTotal": 1,
+    "survivorsLost": 0,
+    "doorsOpened": 0
+  }
+}

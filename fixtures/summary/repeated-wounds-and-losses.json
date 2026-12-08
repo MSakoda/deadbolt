@@ -1,0 +1,113 @@
+{
+  "name": "repeated-wounds-and-losses",
+  "requirement": "Every wound counts, even after healing, and survivorsLost counts survivors who are not alive.",
+  "input": {
+    "status": "lost",
+    "round": 7,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 1,
+        "xp": 9,
+        "alive": false
+      },
+      {
+        "id": "s2",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": false
+      },
+      {
+        "id": "s3",
+        "charId": "lena",
+        "owner": "p2",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      }
+    ],
+    "events": [
+      {"type":"wounded","survivor":"s1","source":"shambler","wounds":1},
+      {"type":"healed","medic":"s3","target":"s1","wounds":1},
+      {"type":"wounded","survivor":"s1","source":"brute","wounds":1},
+      {"type":"wounded","survivor":"s1","source":"brute","wounds":2},
+      {"type":"wounded","survivor":"s2","source":"sprinter","wounds":1}
+    ]
+  },
+  "expected": {
+    "outcome": "lost",
+    "rounds": 7,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 1,
+        "xp": 9,
+        "alive": false,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 3,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      },
+      {
+        "id": "s2",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": false,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 1,
+        "healed": 0,
+        "doorsOpened": 0,
+        "objectives": []
+      },
+      {
+        "id": "s3",
+        "charId": "lena",
+        "owner": "p2",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 1,
+        "doorsOpened": 0,
+        "objectives": []
+      }
+    ],
+    "kills": {
+      "shambler": 0,
+      "sprinter": 0,
+      "brute": 0,
+      "mutant": 0
+    },
+    "killTotal": 0,
+    "survivorsLost": 2,
+    "doorsOpened": 0
+  }
+}

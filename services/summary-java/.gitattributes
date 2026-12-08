@@ -1,0 +1,3 @@
+# mvnw is a shell script for Linux/macOS (and CI): it must keep LF. mvnw.cmd is for Windows cmd: CRLF.
+mvnw text eol=lf
+*.cmd text eol=crlf

@@ -1,0 +1,95 @@
+{
+  "name": "heal-wound-counts",
+  "requirement": "A heal credits the medic with its wound count when that is a whole number from 1 to 100, and with 1 otherwise.",
+  "input": {
+    "status": "active",
+    "round": 2,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true
+      }
+    ],
+    "events": [
+      {"type":"healed","medic":"s1","target":"s2","wounds":2},
+      {"type":"healed","medic":"s1","target":"s2","wounds":1},
+      {"type":"healed","medic":"s1","target":"s2","wounds":100},
+      {"type":"healed","medic":"s2","target":"s1"},
+      {"type":"healed","medic":"s2","target":"s1","wounds":0},
+      {"type":"healed","medic":"s2","target":"s1","wounds":-1},
+      {"type":"healed","medic":"s2","target":"s1","wounds":1.5},
+      {"type":"healed","medic":"s2","target":"s1","wounds":2.5},
+      {"type":"healed","medic":"s2","target":"s1","wounds":101},
+      {"type":"healed","medic":"s2","target":"s1","wounds":null},
+      {"type":"healed","medic":"s2","target":"s1","wounds":"2"},
+      {"type":"healed","medic":"s2","target":"s1","wounds":"abc"},
+      {"type":"healed","medic":"s2","target":"s1","wounds":true},
+      {"type":"healed","medic":"s2","target":"s1","wounds":[3]}
+    ]
+  },
+  "expected": {
+    "outcome": "active",
+    "rounds": 2,
+    "survivors": [
+      {
+        "id": "s1",
+        "charId": "dana",
+        "owner": "p0",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 103,
+        "doorsOpened": 0,
+        "objectives": []
+      },
+      {
+        "id": "s2",
+        "charId": "ray",
+        "owner": "p1",
+        "level": 0,
+        "xp": 0,
+        "alive": true,
+        "kills": {
+          "shambler": 0,
+          "sprinter": 0,
+          "brute": 0,
+          "mutant": 0
+        },
+        "killTotal": 0,
+        "wounds": 0,
+        "healed": 11,
+        "doorsOpened": 0,
+        "objectives": []
+      }
+    ],
+    "kills": {
+      "shambler": 0,
+      "sprinter": 0,
+      "brute": 0,
+      "mutant": 0
+    },
+    "killTotal": 0,
+    "survivorsLost": 0,
+    "doorsOpened": 0
+  }
+}

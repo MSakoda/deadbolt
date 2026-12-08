@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "sim": "tsx src/cli/sim.ts"
+    "sim": "tsx src/cli/sim.ts",
+    "fixtures:summary": "tsx src/cli/summary-fixtures.ts"
   },
   "devDependencies": {
     "typescript": "^5.6.0",
