@@ -1,0 +1,90 @@
+# Tests on every push and pull request. Three jobs:
+#   typescript  engine and server tests (including the TypeScript side of summary parity), typechecks,
+#               and a check that fixtures/summary matches what the generator writes today
+#   java        the summary service's tests (including the Java side of parity) on JDK 21
+#   java-image  builds the summary service's Docker image, so a broken Dockerfile is caught here
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Engine tests (includes the TypeScript parity test)
+        run: npm test
+      - name: Typechecks
+        run: |
+          npm run typecheck
+          npm run typecheck:server
+          npx tsc -p apps/web/tsconfig.json
+      - name: Server tests (Postgres test skips without DATABASE_URL)
+        run: npm run test:server
+      - name: Fixtures are up to date
+        # Regenerates the parity fixtures; any difference means the engine changed and nobody re-ran
+        # the generator, so Java would be tested against stale answers.
+        run: |
+          npm run fixtures:summary -w @deadbolt/engine
+          if [ -n "$(git status --porcelain -- fixtures/summary)" ]; then
+            git status --short -- fixtures/summary
+            echo "::error::fixtures/summary is stale. Run: npm run fixtures:summary -w @deadbolt/engine, then commit the result."
+            exit 1
+          fi
+
+  java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/summary-java
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Unit, HTTP and parity tests
+        run: ./mvnw -B verify
+
+  java-image:
+    needs: java
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the Docker image
+        run: docker build -t deadbolt-summary services/summary-java
+      - name: The container refuses to start without a secret
+        # Exit code 124 means timeout had to stop it, i.e. it started. Pass only on a failed start with our message.
+        run: |
+          set +e
+          out=$(timeout 60 docker run --rm deadbolt-summary 2>&1); code=$?
+          set -e
+          echo "$out" | grep -m1 "SUMMARY_SECRET" || true
+          if [ $code -eq 0 ] || [ $code -eq 124 ] || ! grep -q "SUMMARY_SECRET must be set" <<<"$out"; then
+            echo "::error::the container did not refuse to start without SUMMARY_SECRET (exit $code)"; exit 1
+          fi
+      - name: The container answers /health
+        run: |
+          docker run -d --name summary -p 8788:8788 -e SUMMARY_SECRET=ci-only-secret-0123456789 deadbolt-summary
+          for i in $(seq 1 60); do curl -fsS localhost:8788/health && exit 0; sleep 1; done
+          docker logs summary
+          exit 1

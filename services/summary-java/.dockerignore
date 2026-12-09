@@ -1,0 +1,4 @@
+# Keep the build context small and never send local build output or secrets to Docker.
+target/
+.env
+*.log
