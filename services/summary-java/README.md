@@ -61,8 +61,9 @@ Pick any secret of 16 or more characters and use the same value on both sides.
 
    The server prints `summaries: shadow mode, Java at http://localhost:8788` at startup.
 
-3. Finish a game. In `shadow` mode players get the TypeScript summary; the server logs a line only when
-   Java disagrees or fails, and saves `summaryCheck` (`match`, `mismatch` or `failed`) on the game.
+3. Finish a game. In `shadow` mode players get the TypeScript summary at once and the game is saved with
+   `summaryCheck: pending`; Java is asked in the background (up to 30 s, enough for a cold start) and the
+   check becomes `match`, `mismatch` or `failed`. The server logs a line only when Java disagrees or fails.
    Use `SUMMARY_MODE=java` to show players Java's answer instead (TypeScript if Java fails, saved as
    `summarySource: ts-fallback`). Remove `SUMMARY_MODE`, or set it to `off`, to stop calling Java.
 

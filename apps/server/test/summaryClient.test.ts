@@ -52,6 +52,13 @@ const javaWithHealed = (healed: number): GameSummary => {
 const hang = (init: RequestInit) =>
   new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
 
+/** A fake Java answer that arrives only when the test calls `open`. */
+function gate() {
+  let open!: (r: Response) => void;
+  const wait = new Promise<Response>((ok) => { open = ok; });
+  return { wait, open };
+}
+
 describe('configuration', () => {
   // Requirement: with nothing set, the server uses TypeScript only and needs no Java service.
   it('defaults to TypeScript only when SUMMARY_MODE is unset', () => {
@@ -77,6 +84,14 @@ describe('configuration', () => {
     expect(() => summaryConfigFromEnv(env('not a url'))).toThrow(/valid URL/);
     expect(summaryConfigFromEnv(env('https://summary.example.com')).url).toBe('https://summary.example.com');
     expect(summaryConfigFromEnv(env('http://localhost:8788')).timeoutMs).toBe(3000);
+  });
+
+  // Requirement: shadow mode waits long enough for a sleeping service to start, since no player waits on it.
+  it('gives shadow mode a longer default timeout than java mode', () => {
+    const env = (mode: string) => ({ SUMMARY_MODE: mode, SUMMARY_URL: URL_, SUMMARY_SECRET: SECRET });
+    expect(summaryConfigFromEnv(env('shadow')).timeoutMs).toBe(30_000);
+    expect(summaryConfigFromEnv(env('java')).timeoutMs).toBe(3000);
+    expect(summaryConfigFromEnv({ ...env('shadow'), SUMMARY_TIMEOUT_MS: '5000' }).timeoutMs).toBe(5000);
   });
 
   // Requirement: the timeout is a sane whole number, so a typo cannot make every game end wait minutes.
@@ -184,29 +199,48 @@ describe('java mode', () => {
 });
 
 describe('shadow mode', () => {
-  // Requirement: in shadow mode players always get the TypeScript summary, and a match is recorded.
-  it('keeps the TypeScript answer and records a match when Java agrees', async () => {
+  // Requirement: in shadow mode players always get the TypeScript summary at once, and Java's verdict comes later.
+  it('answers with TypeScript at once and records a match when Java agrees', async () => {
     const { c, calls, logs } = client('shadow', async () => json(tsAnswer));
-    expect(await c.summarize(input, 'g1')).toEqual({ summary: tsAnswer, source: 'ts', check: 'match' });
+    const r = await c.summarize(input, 'g1');
+    expect(r).toMatchObject({ summary: tsAnswer, source: 'ts', check: 'pending' });
+    expect(await r.later).toBe('match');
     expect(calls).toHaveLength(1);
     expect(logs).toEqual([]);
+  });
+
+  // Requirement: a slow Java service never delays the answer in shadow mode.
+  it('does not wait for Java before answering', async () => {
+    const java = gate();
+    const { c } = client('shadow', () => java.wait);
+    const r = await c.summarize(input, 'g1');
+    expect(r.check).toBe('pending');
+    let done = false;
+    void r.later!.then(() => { done = true; });
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(done).toBe(false);
+    java.open(json(tsAnswer));
+    expect(await r.later).toBe('match');
   });
 
   // Requirement: a disagreement is logged with where it differs, and players still get TypeScript's numbers.
   it('logs where Java disagrees and keeps the TypeScript answer', async () => {
     const { c, logs } = client('shadow', async () => json(javaWithHealed(99)));
     const r = await c.summarize(input, 'g7');
-    expect(r).toEqual({ summary: tsAnswer, source: 'ts', check: 'mismatch' });
+    expect(r.summary).toEqual(tsAnswer);
+    expect(await r.later).toBe('mismatch');
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain('game g7 at survivors[0].healed');
   });
 
-  // Requirement: a Java failure in shadow mode changes nothing for players.
-  it('records a failure and keeps the TypeScript answer when Java is down or slow', async () => {
+  // Requirement: a Java failure in shadow mode changes nothing for players and is recorded as failed, never thrown.
+  it('records a failure when Java is down or slow', async () => {
     const down = client('shadow', async () => { throw new TypeError('fetch failed'); });
-    expect(await down.c.summarize(input, 'g1')).toEqual({ summary: tsAnswer, source: 'ts', check: 'failed' });
+    const r1 = await down.c.summarize(input, 'g1');
+    expect(r1.summary).toEqual(tsAnswer);
+    expect(await r1.later).toBe('failed');
     const slow = client('shadow', hang, 100);
-    expect(await slow.c.summarize(input, 'g1')).toEqual({ summary: tsAnswer, source: 'ts', check: 'failed' });
+    expect(await (await slow.c.summarize(input, 'g1')).later).toBe('failed');
     expect(slow.logs[0]).toMatch(/no answer within 100 ms/);
   });
 
@@ -219,7 +253,7 @@ describe('shadow mode', () => {
       const fx = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
       expect(checkSummary(fx.expected, fx.input), f).toBeNull();
       const { c } = client('shadow', async () => json(fx.expected));
-      expect((await c.summarize(fx.input, f)).check, f).toBe('match');
+      expect(await (await c.summarize(fx.input, f)).later, f).toBe('match');
     }
   });
 });
@@ -252,7 +286,7 @@ async function playToEnd(summaries: SummaryClient) {
     game = await service.getGame(id);
   }
   const overMails = mailer.outbox.filter((m) => /You made it out|The block is lost/.test(m.subject));
-  return { game, last, overMails, view: () => call(b, 'GET', `/api/games/${id}`) };
+  return { service, game, last, overMails, view: () => call(b, 'GET', `/api/games/${id}`), reload: () => service.getGame(id) };
 }
 
 describe('game end on the server', () => {
@@ -298,10 +332,31 @@ describe('game end on the server', () => {
       s.doorsOpened += 1;
       return json(s);
     });
-    const { game } = await playToEnd(c);
-    expect(game.summaryCheck).toBe('mismatch');
-    expect(game.summarySource).toBe('ts');
+    const { service, game, reload } = await playToEnd(c);
+    await service.settle();
+    const after = await reload();
+    expect(after.summaryCheck).toBe('mismatch');
+    expect(after.summarySource).toBe('ts');
+    expect(after.summary).toEqual(game.summary);
     expect(logs.join('\n')).toContain('doorsOpened');
+  });
+
+  // Requirement: in shadow mode the game ends and everyone is emailed without waiting for Java; the check is saved when Java answers.
+  it('finishes the game before a slow Java answers, then saves the check', async () => {
+    const java = gate();
+    const { c } = client('shadow', () => java.wait);
+    const { service, game, overMails, view, reload } = await playToEnd(c);
+    expect(['won', 'lost']).toContain(game.status);
+    expect(game.summaryCheck).toBe('pending');
+    expect(overMails).toHaveLength(2);
+    expect((await view()).game.summary).toEqual(game.summary);
+
+    java.open(json(game.summary));
+    await service.settle();
+    const after = await reload();
+    expect(after.summaryCheck).toBe('match');
+    expect(after.status).toBe(game.status);
+    expect(after.endMailed).toBe(true);
   });
 
   // Requirement: internal bookkeeping (where the summary came from) is not sent to players.

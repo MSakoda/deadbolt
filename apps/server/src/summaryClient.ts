@@ -10,13 +10,18 @@ import { summarize, type GameSummary, type SummaryInput } from '@deadbolt/engine
 export type SummaryMode = 'off' | 'shadow' | 'java';
 /** Which code produced a saved summary. `ts-fallback`: Java was asked and failed. */
 export type SummarySource = 'ts' | 'java' | 'ts-fallback';
-/** Shadow mode only: what Java said compared with TypeScript. */
-export type ShadowCheck = 'match' | 'mismatch' | 'failed';
+/** Shadow mode only: what Java said compared with TypeScript. `pending` until the background comparison finishes. */
+export type ShadowCheck = 'pending' | 'match' | 'mismatch' | 'failed';
 
 export interface SummaryResult {
   summary: GameSummary;
   source: SummarySource;
   check?: ShadowCheck;
+  /**
+   * Shadow mode only: the comparison with Java, still running. Nobody needs to wait for it; it never
+   * rejects, and resolves to the final check. The game is already finished with `summary` by then.
+   */
+  later?: Promise<ShadowCheck>;
 }
 
 export interface SummaryConfig {
@@ -32,7 +37,10 @@ export interface SummaryConfig {
   log?: (msg: string) => void;
 }
 
+/** java mode: a player's winning move waits for Java, so give up quickly. */
 export const DEFAULT_TIMEOUT_MS = 3000;
+/** shadow mode: nobody waits, so allow time for a sleeping service to start (Cloud Run cold start is about 7 s). */
+export const SHADOW_TIMEOUT_MS = 30_000;
 const MIN_SECRET = 16;
 const MODES: SummaryMode[] = ['off', 'shadow', 'java'];
 
@@ -46,7 +54,7 @@ export function summaryConfigFromEnv(env: Record<string, string | undefined>): S
   if (!url) throw new Error(`SUMMARY_URL is required when SUMMARY_MODE=${mode}`);
   checkUrl(url);
   if (secret.length < MIN_SECRET) throw new Error(`SUMMARY_SECRET must be at least ${MIN_SECRET} characters when SUMMARY_MODE=${mode}`);
-  const timeoutMs = env.SUMMARY_TIMEOUT_MS ? Number(env.SUMMARY_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
+  const timeoutMs = env.SUMMARY_TIMEOUT_MS ? Number(env.SUMMARY_TIMEOUT_MS) : mode === 'shadow' ? SHADOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) throw new Error('SUMMARY_TIMEOUT_MS must be a whole number from 100 to 30000');
   return { mode, url, secret, timeoutMs };
 }
@@ -79,16 +87,9 @@ export class SummaryClient {
     if (this.mode === 'off') return { summary: summarize(input), source: 'ts' };
 
     if (this.mode === 'shadow') {
+      // Answer now with TypeScript; ask Java without waiting for it.
       const ts = summarize(input);
-      try {
-        const java = await this.callJava(input);
-        if (isDeepStrictEqual(java, ts)) return { summary: ts, source: 'ts', check: 'match' };
-        this.log(`summary shadow: Java differs from TypeScript in game ${gameId} at ${differences(ts, java).join(', ')}`);
-        return { summary: ts, source: 'ts', check: 'mismatch' };
-      } catch (e) {
-        this.log(`summary shadow: Java failed for game ${gameId} (${(e as Error).message})`);
-        return { summary: ts, source: 'ts', check: 'failed' };
-      }
+      return { summary: ts, source: 'ts', check: 'pending', later: this.compare(input, ts, gameId) };
     }
 
     try {
@@ -96,6 +97,19 @@ export class SummaryClient {
     } catch (e) {
       this.log(`summary: Java failed for game ${gameId} (${(e as Error).message}), using TypeScript`);
       return { summary: summarize(input), source: 'ts-fallback' };
+    }
+  }
+
+  /** Shadow comparison. Never rejects: a failure is an answer ('failed'), logged like a mismatch. */
+  private async compare(input: SummaryInput, ts: GameSummary, gameId: string): Promise<ShadowCheck> {
+    try {
+      const java = await this.callJava(input);
+      if (isDeepStrictEqual(java, ts)) return 'match';
+      this.log(`summary shadow: Java differs from TypeScript in game ${gameId} at ${differences(ts, java).join(', ')}`);
+      return 'mismatch';
+    } catch (e) {
+      this.log(`summary shadow: Java failed for game ${gameId} (${(e as Error).message})`);
+      return 'failed';
     }
   }
 

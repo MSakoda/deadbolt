@@ -16,7 +16,7 @@ import {
 import { renderEmail, type EmailContent } from './email';
 import type { Mailer } from './mail';
 import type { Store } from './store';
-import { SummaryClient } from './summaryClient';
+import { SummaryClient, type ShadowCheck } from './summaryClient';
 import {
   HttpError,
   type ChatMessage,
@@ -107,6 +107,8 @@ export class Service {
   private admins: Set<string>;
   private mailCap: number;
   private summaries: SummaryClient;
+  /** Work still running after its request answered (shadow summary checks). */
+  private background = new Set<Promise<void>>();
 
   constructor(d: Deps) {
     this.summaries = d.summaries ?? new SummaryClient({ mode: 'off' });
@@ -124,6 +126,32 @@ export class Service {
     const run = prev.then(fn, fn);
     this.locks.set(gameId, run.catch(() => undefined));
     return run;
+  }
+
+  /** Resolves once all background work has finished. For tests, and for a clean shutdown. */
+  async settle(): Promise<void> {
+    while (this.background.size) await Promise.all([...this.background]);
+  }
+
+  /** Runs `p` without anyone waiting for it, but remembered so `settle` can. `p` must not reject. */
+  private inBackground(p: Promise<void>): void {
+    this.background.add(p);
+    void p.then(() => this.background.delete(p));
+  }
+
+  /** Saves a shadow check once Java has answered, long after the game ended. */
+  private async recordSummaryCheck(gameId: string, later: Promise<ShadowCheck>): Promise<void> {
+    const check = await later;
+    try {
+      // Take the lock like any other change: a move or host action may be saving this game right now.
+      await this.lock(gameId, async () => {
+        const g = await this.getGame(gameId);
+        g.summaryCheck = check;
+        await this.saveGame(g);
+      });
+    } catch (e) {
+      console.error(`saving the summary check for game ${gameId} failed:`, (e as Error).message);
+    }
   }
 
   // ---- users and auth ----
@@ -443,6 +471,7 @@ export class Service {
       g.replayToken ??= randomBytes(16).toString('base64url');
       g.activeOwner = null;
       g.activeSince = null;
+      let later: Promise<ShadowCheck> | undefined;
       if (!g.summary) {
         // Worked out once, here, and saved: game views and the email read the saved copy.
         const events = (await this.log(g.id)).flatMap((e) => e.events);
@@ -450,10 +479,13 @@ export class Service {
         g.summary = r.summary;
         g.summarySource = r.source;
         if (r.check) g.summaryCheck = r.check;
+        later = r.later;
       }
       const notify = !g.endMailed;
       g.endMailed = true;
       await this.saveGame(g);
+      // Not awaited: we hold this game's lock, and the check takes the lock itself when Java answers.
+      if (later) this.inBackground(this.recordSummaryCheck(g.id, later));
       if (notify) await this.mailGameOver(g);
       return;
     }
