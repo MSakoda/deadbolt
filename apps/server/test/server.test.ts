@@ -526,6 +526,17 @@ describe('game over', () => {
     await call(g.a, 'GET', `/api/games/${g.id}`);
     await service.runJobs();
     expect(mailer.outbox.slice(before).filter((m) => /You made it out|The block is lost/.test(m.subject))).toHaveLength(2);
+
+    // Daily digests may report the final moves once, then never mention the finished game again.
+    const digestsAbout = () => mailer.outbox.filter((m) => /what happened/.test(m.subject) && m.text.includes('Group A'));
+    clock = Date.UTC(2023, 10, 15, 9, 0); // past 8 AM UTC, the players' default timezone
+    await service.runJobs();
+    const settled = digestsAbout().length;
+    for (let day = 0; day < 3; day++) {
+      clock += 24 * 3600_000;
+      await service.runJobs();
+    }
+    expect(digestsAbout()).toHaveLength(settled);
   });
 });
 

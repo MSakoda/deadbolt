@@ -606,7 +606,8 @@ export class Service {
         seqs[g.id] = g.seq;
         const acts = log.filter((e) => e.kind === 'action').length;
         const host = log.filter((e) => e.kind === 'host' && (e.action as { type: string }).type !== 'start').length;
-        if (!acts && !host && g.status !== 'won' && g.status !== 'lost') continue;
+        // Nothing new by others: skip, finished games included (they already got their game-over email).
+        if (!acts && !host) continue;
         const bits = [`${acts} action${acts === 1 ? '' : 's'} by others`];
         if (host) bits.push(`${host} host change${host === 1 ? '' : 's'}`);
         if (g.status === 'won' || g.status === 'lost') bits.push(`game ${g.status}`);
