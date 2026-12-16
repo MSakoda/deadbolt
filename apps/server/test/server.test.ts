@@ -526,6 +526,58 @@ describe('game over', () => {
     await call(g.a, 'GET', `/api/games/${g.id}`);
     await service.runJobs();
     expect(mailer.outbox.slice(before).filter((m) => /You made it out|The block is lost/.test(m.subject))).toHaveLength(2);
+
+    // Daily digests may report the final moves once, then never mention the finished game again.
+    const digestsAbout = () => mailer.outbox.filter((m) => /what happened/.test(m.subject) && m.text.includes('Group A'));
+    clock = Date.UTC(2023, 10, 15, 9, 0); // past 8 AM UTC, the players' default timezone
+    await service.runJobs();
+    const settled = digestsAbout().length;
+    for (let day = 0; day < 3; day++) {
+      clock += 24 * 3600_000;
+      await service.runJobs();
+    }
+    expect(digestsAbout()).toHaveLength(settled);
+  });
+});
+
+describe('email notifications off', () => {
+  const build = (store: MemoryStore, emailNotifications: boolean) => {
+    service = new Service({ store, mailer, baseUrl: 'http://x.test', now: () => clock, emailNotifications });
+    app = buildApp({ service, jobSecret: 'secret' });
+  };
+
+  it('sends nothing but sign-in links through a whole game', async () => {
+    const { chooseAction } = await import('@deadbolt/engine/src/bot');
+    build(new MemoryStore(), false);
+    const g = await startedGame();
+    expect((await call(g.a, 'GET', '/api/me')).json.emailNotifications).toBe(false);
+    expect((await call(g.a, 'GET', `/api/games/${g.id}`)).json.emailNotifications).toBe(false);
+    expect((await call(g.a, 'POST', `/api/games/${g.id}/host/nudge`)).status).toBe(409);
+    expect((await call(g.a, 'POST', `/api/games/${g.id}/host/skip`)).status).toBe(200);
+    let game = await service.getGame(g.id);
+    for (let i = 0; i < 6000 && game.status === 'active'; i++) {
+      await service.act(g.id, game.activeOwner!, [chooseAction(game.state!)]);
+      game = await service.getGame(g.id);
+    }
+    expect(game.status).not.toBe('active');
+    const second = (await call(g.a, 'POST', '/api/games', { name: 'G2', players: [{ email: 'b@x.com' }] })).json.game.id;
+    expect((await call(g.a, 'POST', `/api/games/${second}/host/cancel`)).status).toBe(200);
+    clock = Date.UTC(2023, 10, 24, 9, 0);
+    await service.runJobs();
+    expect(mailer.outbox.map((m) => m.subject)).toEqual(['Your Deadbolt sign-in link', 'Your Deadbolt sign-in link']);
+  });
+
+  it('drops emails queued before the switch instead of sending them later', async () => {
+    const store = new MemoryStore();
+    build(store, true);
+    await startedGame();
+    const before = mailer.outbox.length;
+    build(store, false);
+    clock += 200 * 3600_000;
+    expect((await service.runJobs()).sent).toBe(0);
+    build(store, true);
+    await service.runJobs();
+    expect(mailer.outbox.slice(before).filter((m) => /Your turn|Reminder|has not moved/.test(m.subject))).toEqual([]);
   });
 });
 

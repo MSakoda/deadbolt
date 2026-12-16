@@ -32,11 +32,17 @@ console.log(mailer instanceof GmailMailer ? `mail: Gmail (${gmail.GMAIL_USER})` 
 const adminEmails = (process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim()).filter(Boolean);
 console.log(adminEmails.length ? `access: owners and approved hosts only (${adminEmails.length} owner${adminEmails.length === 1 ? '' : 's'})` : 'access: OPEN to anyone (set ADMIN_EMAILS to restrict who can host and sign in)');
 
+// Notification emails (invites, turns, reminders, digests, host notices, game over) are off for everyone unless EMAIL_NOTIFICATIONS=on.
+// Sign-in links are always sent.
+const emailNotifications = process.env.EMAIL_NOTIFICATIONS?.trim().toLowerCase() === 'on';
+console.log(emailNotifications ? 'email notifications: on' : 'email notifications: OFF, only sign-in links are sent (set EMAIL_NOTIFICATIONS=on to turn them on)');
+
 const service = new Service({
   store,
   mailer,
   baseUrl,
   adminEmails,
+  emailNotifications,
   dailyMailCap: process.env.MAIL_DAILY_CAP ? Number(process.env.MAIL_DAILY_CAP) : undefined,
 });
 // Production: serve the built web app from this same server (npm run build first).

@@ -49,6 +49,8 @@ export interface Deps {
   adminEmails?: string[];
   /** Most emails sent per day (UTC). Protects the sending account from floods. */
   dailyMailCap?: number;
+  /** False turns off every email except sign-in links, for everyone. Default true. */
+  emailNotifications?: boolean;
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -100,12 +102,15 @@ export class Service {
   readonly mailer: Mailer;
   readonly baseUrl: string;
   readonly now: () => number;
+  /** When false, only sign-in links are sent. */
+  readonly emailNotifications: boolean;
   private admins: Set<string>;
   private mailCap: number;
 
   constructor(d: Deps) {
     this.admins = new Set((d.adminEmails ?? []).map(normEmail).filter(Boolean));
     this.mailCap = d.dailyMailCap ?? 200;
+    this.emailNotifications = d.emailNotifications ?? true;
     this.store = d.store;
     this.mailer = d.mailer;
     this.baseUrl = d.baseUrl.replace(/\/$/, '');
@@ -240,7 +245,7 @@ export class Service {
       paragraphs: ['Press the button to sign in. The link works once and expires in 30 minutes.', 'If you did not ask for this, you can ignore this email.'],
       button: { label: 'Sign in', url: link },
       preheader: 'Your one-time sign-in link',
-    });
+    }, true);
   }
 
   /** Where a link was meant to go, even when it can no longer be used (so the sign-in page can pick up from there). */
@@ -501,6 +506,7 @@ export class Service {
   }
 
   private async queueTurnJobs(g: Game, userId: string): Promise<void> {
+    if (!this.emailNotifications) return;
     const at = this.now();
     const job = (type: EmailJob['type'], sendAt: number, to: string, n?: number): Promise<void> => {
       const j: EmailJob = { id: randomUUID(), gameId: g.id, userId: to, type, sendAt, turnKey: g.turnKey, ...(n ? { n } : {}) };
@@ -522,7 +528,8 @@ export class Service {
       if (j.sentAt || j.skipped || j.sendAt > now) continue;
       const g = await this.store.get<Game>('games', j.gameId);
       const key = `${pad(j.sendAt)}:${j.id}`;
-      if (!g || g.status !== 'active' || g.turnKey !== j.turnKey) {
+      // With notifications off, due emails are dropped, so switching them back on does not send a backlog.
+      if (!this.emailNotifications || !g || g.status !== 'active' || g.turnKey !== j.turnKey) {
         await this.store.put('jobs', key, { ...j, skipped: true });
         skipped += 1;
         continue;
@@ -536,7 +543,7 @@ export class Service {
       await this.store.put('jobs', key, { ...j, sentAt: now });
       sent += 1;
     }
-    sent += await this.runDigests();
+    if (this.emailNotifications) sent += await this.runDigests();
     return { sent, skipped };
   }
 
@@ -558,7 +565,8 @@ export class Service {
         seqs[g.id] = g.seq;
         const acts = log.filter((e) => e.kind === 'action').length;
         const host = log.filter((e) => e.kind === 'host' && (e.action as { type: string }).type !== 'start').length;
-        if (!acts && !host && g.status !== 'won' && g.status !== 'lost') continue;
+        // Nothing new by others: skip, finished games included (they already got their game-over email).
+        if (!acts && !host) continue;
         const bits = [`${acts} action${acts === 1 ? '' : 's'} by others`];
         if (host) bits.push(`${host} host change${host === 1 ? '' : 's'}`);
         if (g.status === 'won' || g.status === 'lost') bits.push(`game ${g.status}`);
@@ -659,6 +667,7 @@ export class Service {
         })),
       },
       you: { userId, role: me.role },
+      emailNotifications: this.emailNotifications,
       state: g.state ? redact(g.state, userId) : null,
       legal: this.legalFor(g, userId),
       recap: (await this.log(gameId, from)).map(({ seq, at, actor, kind, action, events }) => ({
@@ -898,6 +907,7 @@ export class Service {
       const g = await this.getGame(gameId);
       this.requireHost(g, hostId);
       if (g.status !== 'active' || !g.activeOwner) throw new HttpError(409, 'nobody is up');
+      if (!this.emailNotifications) throw new HttpError(409, 'email notifications are turned off');
       await this.sendJob(
         { id: randomUUID(), gameId: g.id, userId: g.activeOwner, type: 'nudge', sendAt: this.now(), turnKey: g.turnKey },
         g,
@@ -924,8 +934,12 @@ export class Service {
     await this.store.put('meta', key, { n: d.n + 1 });
   }
 
-  /** Every email goes through here so they all share one look, with a plain-text twin. */
-  private async mail(to: string, subject: string, c: EmailContent): Promise<void> {
+  /**
+   * Every email goes through here so they all share one look, with a plain-text twin.
+   * With notifications off, only `essential` email (sign-in links) is sent.
+   */
+  private async mail(to: string, subject: string, c: EmailContent, essential = false): Promise<void> {
+    if (!essential && !this.emailNotifications) return;
     await this.countMail();
     return this.mailer.send({ to, subject, ...renderEmail({ ...c, baseUrl: this.baseUrl }) });
   }

@@ -174,6 +174,9 @@ function LobbyScreen({ view, me, onExit, refresh }: { view: GameView; me: Me['us
           </div>
         ))}
       </section>
+      {view.emailNotifications === false && view.you.role === 'host' && !allJoined && (
+        <p className="dim">Email notifications are off, so nobody was sent an invite. Send your friends this link; they sign in with the email address you added: <b style={{ overflowWrap: 'anywhere' }}>{`${location.origin}/games/${g.id}`}</b></p>
+      )}
       <section className="start">
         {mine?.status === 'invited' && <button className="primary" onClick={() => act('join')}>Join this game</button>}
         {view.you.role === 'host' && (
@@ -186,7 +189,7 @@ function LobbyScreen({ view, me, onExit, refresh }: { view: GameView; me: Me['us
         <button onClick={() => refresh()}>Refresh</button>
         <button onClick={onExit}>My games</button>
         {view.you.role === 'host' && (
-          <button className="danger" onClick={() => { if (confirm(`Cancel "${g.name}"? Everyone invited will be told.`)) void act('host/cancel'); }}>Cancel game</button>
+          <button className="danger" onClick={() => { if (confirm(`Cancel "${g.name}"?${view.emailNotifications === false ? '' : ' Everyone invited will be told.'}`)) void act('host/cancel'); }}>Cancel game</button>
         )}
         {err && <span className="err">{err}</span>}
       </section>
@@ -216,7 +219,7 @@ function HostButton({ id, view, onDone }: { id: string; view: GameView; onDone()
             <h2>Host controls</h2>
             <p className="dim">{upName ? `${upName} is up` : 'Nobody is up'}{view.game.activeSince ? ` since ${new Date(view.game.activeSince).toLocaleString()}` : ''}.</p>
             <p>
-              <button onClick={() => run('POST', 'nudge', undefined, 'Reminder sent')}>Send a reminder now</button>{' '}
+              {view.emailNotifications !== false && <><button onClick={() => run('POST', 'nudge', undefined, 'Reminder sent')}>Send a reminder now</button>{' '}</>}
               <button onClick={() => { if (confirm(`Skip ${upName}'s turn? Their survivor holds position.`)) void run('POST', 'skip', undefined, 'Turn skipped'); }}>Skip this turn</button>
             </p>
             <p className="start">
@@ -233,10 +236,10 @@ function HostButton({ id, view, onDone }: { id: string; view: GameView; onDone()
             <p className="start">
               <button disabled={!to} onClick={() => { if (confirm('Give up the host role?')) void run('POST', 'transfer', { to }, 'Host role transferred'); }}>Make the player selected above the host</button>
             </p>
-            <p className="start">
+            {view.emailNotifications !== false && <p className="start">
               <label>Reminder hours <input value={hours} onChange={(e) => setHours(e.target.value)} style={{ width: 130 }} /></label>
               <button onClick={() => run('PUT', 'nudges', { hours: hours.split(/[\s,]+/).filter(Boolean).map(Number) }, 'Reminder timing saved')}>Save</button>
-            </p>
+            </p>}
             <p className="start">
               <button className="danger" onClick={() => { if (confirm(`Cancel "${view.game.name}" for everyone? This cannot be undone.`)) void run('POST', 'cancel', undefined, 'Game cancelled'); }}>Cancel game</button>
             </p>
