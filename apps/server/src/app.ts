@@ -86,7 +86,7 @@ export function buildApp({ service, jobSecret, staticDir }: AppOptions): Fastify
   // ---- account ----
   app.get('/me', async (req) => {
     const u = await auth(req);
-    return { user: { id: u.id, email: u.email, name: u.name, tz: u.tz }, canHost: await service.canHost(u), isAdmin: service.isAdmin(u), games: await service.listGames(u.id) };
+    return { user: { id: u.id, email: u.email, name: u.name, tz: u.tz }, canHost: await service.canHost(u), isAdmin: service.isAdmin(u), emailNotifications: service.emailNotifications, games: await service.listGames(u.id) };
   });
   app.patch('/me', async (req) => {
     const u = await auth(req);

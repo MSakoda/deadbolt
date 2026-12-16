@@ -31,6 +31,8 @@ export interface Me {
   canHost?: boolean;
   /** The site owner, who approves hosts. */
   isAdmin?: boolean;
+  /** False when the server only emails sign-in links. */
+  emailNotifications?: boolean;
   games: GameSummary[];
 }
 
@@ -70,6 +72,8 @@ export interface GameView {
     members: MemberView[];
   };
   you: { userId: string; role: 'host' | 'player' };
+  /** False when the server only emails sign-in links. */
+  emailNotifications?: boolean;
   state: import('@deadbolt/engine').GameState | null;
   recap: { seq: number; at: number; actor: string; kind: 'action' | 'host'; action: unknown; events: import('@deadbolt/engine').GameEvent[] }[];
 }

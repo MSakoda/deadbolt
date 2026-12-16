@@ -67,7 +67,7 @@ function SignIn({ onHotseat }: { onHotseat(): void }) {
   return (
     <div className="lobby">
       <h1 className="brand"><img src={logoUrl} alt="" width="48" height="48" />Deadbolt</h1>
-      <p className="sub">A cooperative zombie survival game you play at your own pace. When it is your turn, you get an email.</p>
+      <p className="sub">A cooperative zombie survival game you play at your own pace.</p>
       <section>
         <h2>Sign in</h2>
         {expired && !sent && <p className="warn">That email link has expired or was already used. Enter your email and we will send a fresh one{next.startsWith('/games/') ? ' that opens your game' : ''}.</p>}
@@ -108,14 +108,14 @@ function Dashboard({ me, reload, open, openReplay, onHotseat }: { me: Me; reload
 
       <section>
         <h2>My games {needs.length > 0 && <span className="tag bad">{needs.length} waiting for you</span>}</h2>
-        {me.games.length === 0 && <p className="dim">{canHost ? 'No games yet. Create one and invite your friends by email.' : 'No games yet. When someone invites you to a game it shows up here.'}</p>}
+        {me.games.length === 0 && <p className="dim">{canHost ? 'No games yet. Create one and add your friends by email address.' : 'No games yet. When someone invites you to a game it shows up here.'}</p>}
         {me.games.map((g) => <GameRow key={g.id} g={g} open={() => open(g.id)} replay={g.replay ? () => openReplay(g.replay!) : undefined} />)}
         {canHost ? (
           <p><button className="primary" onClick={() => setCreating(!creating)}>{creating ? 'Cancel' : 'New game'}</button></p>
         ) : (
           <p className="dim">Games are started by approved hosts. Ask the site owner if you would like to host your own.</p>
         )}
-        {canHost && creating && <CreateGame myEmail={me.user.email} onCreated={open} />}
+        {canHost && creating && <CreateGame myEmail={me.user.email} emails={me.emailNotifications !== false} onCreated={open} />}
       </section>
 
       <section className="start">
@@ -189,7 +189,7 @@ function GameRow({ g, open, replay }: { g: GameSummary; open(): void; replay?: (
 
 const MAX_INVITES = 5;
 
-function CreateGame({ myEmail, onCreated }: { myEmail: string; onCreated(id: string): void }) {
+function CreateGame({ myEmail, emails: sendsEmail, onCreated }: { myEmail: string; emails: boolean; onCreated(id: string): void }) {
   const [name, setName] = useState('');
   const [emails, setEmails] = useState(['']);
   /** What is typed in the survivors-per-player box (may be empty while editing). */
@@ -266,9 +266,10 @@ function CreateGame({ myEmail, onCreated }: { myEmail: string; onCreated(id: str
           </div>
         </div>
       ))}
-      <button className="primary" type="submit" style={{ marginTop: 12 }} disabled={total > 6 || inviteSelf}>{solo ? 'Create solo game' : 'Create and send invites'}</button>
+      <button className="primary" type="submit" style={{ marginTop: 12 }} disabled={total > 6 || inviteSelf}>{solo ? 'Create solo game' : sendsEmail ? 'Create and send invites' : 'Create game'}</button>
       {inviteSelf && <span className="err"> That is your own email. You are added automatically, so remove it from the invites.</span>}
       {err && <span className="err"> {err}</span>}
+      {!sendsEmail && !solo && <p className="dim">Email notifications are off, so no invites are sent. After creating the game, send your friends its link yourself.</p>}
       <p className="dim">You can see who has whom in the lobby.</p>
       {guide && <Rulebook start="survivors" onClose={() => setGuide(false)} />}
     </form>

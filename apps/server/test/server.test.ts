@@ -540,6 +540,47 @@ describe('game over', () => {
   });
 });
 
+describe('email notifications off', () => {
+  const build = (store: MemoryStore, emailNotifications: boolean) => {
+    service = new Service({ store, mailer, baseUrl: 'http://x.test', now: () => clock, emailNotifications });
+    app = buildApp({ service, jobSecret: 'secret' });
+  };
+
+  it('sends nothing but sign-in links through a whole game', async () => {
+    const { chooseAction } = await import('@deadbolt/engine/src/bot');
+    build(new MemoryStore(), false);
+    const g = await startedGame();
+    expect((await call(g.a, 'GET', '/api/me')).json.emailNotifications).toBe(false);
+    expect((await call(g.a, 'GET', `/api/games/${g.id}`)).json.emailNotifications).toBe(false);
+    expect((await call(g.a, 'POST', `/api/games/${g.id}/host/nudge`)).status).toBe(409);
+    expect((await call(g.a, 'POST', `/api/games/${g.id}/host/skip`)).status).toBe(200);
+    let game = await service.getGame(g.id);
+    for (let i = 0; i < 6000 && game.status === 'active'; i++) {
+      await service.act(g.id, game.activeOwner!, [chooseAction(game.state!)]);
+      game = await service.getGame(g.id);
+    }
+    expect(game.status).not.toBe('active');
+    const second = (await call(g.a, 'POST', '/api/games', { name: 'G2', players: [{ email: 'b@x.com' }] })).json.game.id;
+    expect((await call(g.a, 'POST', `/api/games/${second}/host/cancel`)).status).toBe(200);
+    clock = Date.UTC(2023, 10, 24, 9, 0);
+    await service.runJobs();
+    expect(mailer.outbox.map((m) => m.subject)).toEqual(['Your Deadbolt sign-in link', 'Your Deadbolt sign-in link']);
+  });
+
+  it('drops emails queued before the switch instead of sending them later', async () => {
+    const store = new MemoryStore();
+    build(store, true);
+    await startedGame();
+    const before = mailer.outbox.length;
+    build(store, false);
+    clock += 200 * 3600_000;
+    expect((await service.runJobs()).sent).toBe(0);
+    build(store, true);
+    await service.runJobs();
+    expect(mailer.outbox.slice(before).filter((m) => /Your turn|Reminder|has not moved/.test(m.subject))).toEqual([]);
+  });
+});
+
 describe('serving the web app', () => {
   it('serves the built site with an SPA fallback for client routes and keeps /api as JSON', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'deadbolt-web-'));
